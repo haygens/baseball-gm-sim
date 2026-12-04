@@ -1,0 +1,10 @@
+# Hand-written project docs: never reformat
+CLAUDE.md
+docs/
+
+# Generated
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json

@@ -1,4 +1,4 @@
-import { SIM_VERSION } from '../sim/version.js'
+import { SIM_VERSION } from "../sim/version.js";
 
 export default function App() {
   return (
@@ -7,5 +7,5 @@ export default function App() {
       <p className="tagline">Pre-alpha. Nothing to play yet.</p>
       <p className="version">Sim v{SIM_VERSION}</p>
     </main>
-  )
+  );
 }
