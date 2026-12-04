@@ -331,22 +331,25 @@ describe("probabilities and results", () => {
 
   it("every result is valid and battedBall fits the result", () => {
     const rng = createRng("valid");
+    // Collect problems and assert once: 20,000 expect() calls are slow.
     const seen = new Set();
+    const problems = [];
+    let [b, p] = [hitter(), pitcher()];
     for (let i = 0; i < 20_000; i++) {
-      const [b, p] = i % 100 === 0 ? randomMatchup(rng) : [hitter(), pitcher()];
+      if (i % 100 === 0) [b, p] = randomMatchup(rng);
       const { result, battedBall } = resolvePlateAppearance(rng, b, p);
       seen.add(result);
-      expect(PA_RESULTS).toContain(result);
-      if (result === "K" || result === "BB" || result === "HBP") {
-        expect(battedBall).toBeNull();
-      } else {
-        expect(BATTED_BALL_TYPES).toContain(battedBall);
-      }
-      if (result === "HR") expect(["FB", "LD"]).toContain(battedBall);
-      if (result === "2B" || result === "3B") {
-        expect(battedBall).not.toBe("PU");
-      }
+      const noBall = result === "K" || result === "BB" || result === "HBP";
+      const ok =
+        PA_RESULTS.includes(result) &&
+        (noBall
+          ? battedBall === null
+          : BATTED_BALL_TYPES.includes(battedBall)) &&
+        (result !== "HR" || battedBall === "FB" || battedBall === "LD") &&
+        ((result !== "2B" && result !== "3B") || battedBall !== "PU");
+      if (!ok) problems.push(`${result}/${battedBall}`);
     }
+    expect(problems).toEqual([]);
     expect([...seen].sort()).toEqual([...PA_RESULTS].sort());
   });
 });
