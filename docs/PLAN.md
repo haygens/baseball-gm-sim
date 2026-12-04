@@ -20,7 +20,7 @@ Follow-up fixes use letters (P4b, P4c) and are logged in docs/LOG.md.
 
 \## Phase 2 — The sim
 
-\- \[ ] P4: Plate appearance engine (hitter vs pitcher ratings → outcome) + stat-range tests
+\- \[x] P4: Plate appearance engine (hitter vs pitcher ratings → outcome) + stat-range tests
 
 \- \[ ] P5: Full game sim: innings, baserunning, pitcher fatigue, simple AI manager, box score
 

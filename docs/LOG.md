@@ -217,3 +217,68 @@ Your next commands:
 3. npm run sample
 4. git push
 ```
+
+---
+
+## 2026-12-03 — P4 Plate appearance engine
+
+```
+Handoff — 2026-12-03 (P4)
+
+Done. `npm run check` passes (lint, 130/130 unit, build, 1/1 e2e). `npm run sample:pa` ran; its output is below. Nothing pushed.
+
+Where I didn't follow the prompt (and why):
+- Extra export: plateAppearanceProbabilities(batter, pitcher, context) returns the exact outcome table. Tests use it for calibration, direction, plausibility and platoon, so those checks don't depend on sample noise. Sampled tests still cover calibration, direction and validity. Also exported: PA_RESULTS, BATTED_BALL_TYPES, OUTCOMES.
+- Internally there are 12 outcomes, not 8: singles split into ground-ball singles (which include infield hits, so speed can help them) and air singles, and outs split by batted-ball type. One rng.next() per PA picks the outcome. Where the outcome has several batted-ball types, where u falls inside that outcome's slice picks the type, so it's still one draw.
+- HR returns a battedBall (FB 75% / LD 25%). A home run is a ball in play, and P5 may want the type.
+- BABIP target is .295, not ~.290. Sac flies and bunts aren't modelled (AB = PA - BB - HBP), and .295 is what gets AVG to .245 with K 22.5% / HR 3.0%.
+- LEAGUE_BASELINE has a frozen `targets` field ({BABIP, AVG, OBP, SLG}) as well as the comment, so tests can read the targets. A new src/data/leagueBaseline.test.js checks the rates sum to 1 and the targets match.
+- Platoon neutral point: league average sits midway between same- and opposite-handed. So an all-50 R batter vs an R pitcher lands a bit below baseline (.705 OPS vs .720), and vs an L pitcher a bit above (.734). The calibration tests average over both hands.
+- Plausibility bounds are tested on exact probabilities, not samples (80 vs 20 is within .003 of the OBP bound, so sample noise would make a sampled check flaky).
+- The hot path doesn't call validatePlayer (too slow for ~190k PAs). It checks type, bats/throws, that each rating it uses is a number from 20 to 80 (non-integers allowed, so P5 can pass fatigue-adjusted ratings), the rng and context.defense (a finite number > 0).
+
+What changed:
+- Baseline (src/data/leagueBaseline.js): frozen per-PA rates K .225, BB .085, HBP .011, HR .030, 1B .1435, 2B .044, 3B .004, OUT .4575 (sum 1). Out split GB .45 / FB .32 / LD .09 / PU .14. Batted-ball split per hit type. Derived target .245/.3175/.402, BABIP .295. Each number is commented as an approximate aggregate.
+- Engine (src/sim/plateAppearance.js): resolvePlateAppearance(rng, batter, pitcher, context) → { result, battedBall }. Per outcome: logit(M) = logit(L) + batter shifts + pitcher shifts ± platoon. That's log5/odds ratio with each side's tendency set as a log-odds shift from league per 10 rating points, so 50 maps exactly to league. The defense multiplier goes on the four hits-on-BIP outcomes, then the table is normalized and drawn once. The method is explained in the header comment. All mappings are in the frozen PA_TENDENCIES, compiled into typed arrays at load. One scratch buffer is reused, and the result object is the only per-PA allocation. ~0.9M PAs/s on this machine (a 190k-PA season ≈ 0.2 s).
+- Dev tool: scripts/sample-pa.js and "sample:pa". Args: [count] [seed], defaults 100000 "sample-p4". Each matchup alternates R/L pitchers. Not part of check.
+- Tests: src/sim/plateAppearance.test.js (37 tests). src/data/leagueBaseline.test.js (5).
+- Version: 0.4.0 in package.json, package-lock.json and SIM_VERSION. e2e expectation updated.
+- Docs: P4 ticked, this entry.
+Changed files: src/data/leagueBaseline.js, src/data/leagueBaseline.test.js, src/sim/plateAppearance.js, src/sim/plateAppearance.test.js, scripts/sample-pa.js, package.json, package-lock.json, src/sim/version.js, e2e/home.spec.js, docs/PLAN.md, docs/LOG.md
+
+Tests:
+- Unit: 130/130 passed (plateAppearance 37, leagueBaseline 5, generator 36, names 8, rng 24, player 19, version 1). Suite 3.7 s standalone, 4.7 s inside npm run check. The PA file takes ~1.4 s.
+- End-to-end: 1/1 passed (Chromium)
+- Other checks: lint clean, build OK, prettier --check clean, no Math.random or Date in src/sim/
+- Not run: CI on GitHub (nothing pushed)
+
+Sample (npm run sample:pa: seed "sample-p4", 100,000 PAs per matchup, half vs RHP and half vs LHP, batter bats R; batted-ball mix is a share of BIP incl. HR):
+  B v P    AVG/OBP/SLG         K%     BB%     HR%   GB     FB     LD     PU
+  50 v 50  .246/.319/.406   22.6%    8.5%    3.1%   38.7%  30.3%  21.0%   9.9%
+  70 v 50  .301/.384/.532   17.0%   10.9%    4.5%   37.9%  30.4%  22.4%   9.3%
+  50 v 70  .212/.273/.337   27.3%    6.8%    2.3%   39.5%  29.9%  20.3%  10.3%
+  30 v 50  .198/.258/.307   28.7%    6.4%    2.1%   39.3%  29.9%  20.0%  10.7%
+  80 v 20  .396/.500/.753    9.2%   16.0%    7.0%   36.0%  31.3%  24.3%   8.4%
+  20 v 80  .138/.177/.200   39.4%    3.7%    1.1%   40.3%  29.6%  18.7%  11.4%
+  600,000 PAs in 0.65 s: 922,139 PAs per second
+
+Risks and decisions for you:
+- Mapping strength (PA_TENDENCIES, log-odds per 10 points from 50): K avoidK -0.17 / stuff +0.14; BB eye +0.155 / control -0.125; HBP control -0.06; HR power +0.21 / movement -0.125; 2B power .07, contact .035, speed .02 / movement -.04, stuff -.015; 3B speed .25, power .035, contact .02 / movement -.03; GB singles contact .05, speed .055 / stuff -.02, movement -.03; air singles contact .055 / stuff -.03, movement -.02. Platoon ±: K .025, BB .025, HR .04, hits .015. Batter ratings weigh a bit more than pitcher ratings. Outs carry no shifts; they absorb changes through normalization.
+- Why this strength: I first tried ~0.3 per 10 points. All-70 hitters then hit .366/.453/.657 and 80 vs 20 went .542/.642. The bounds below forced ~0.7× that. The cost: single-rating effects are moderate. avoidK 70 alone gives K 18.1%, stuff 70 alone 26.6%, power 70 alone HR 4.4%. Real elite players spread wider (K% ~10% to ~33%).
+- Plausibility bounds (exact, platoon averaged): 80 vs 20 must stay at AVG ≤ .400, OBP ≤ .500, SLG ≤ .800, HR ≤ 10%, K ≥ 5%, BB ≤ 20%. 20 vs 80: K ≤ 45%, AVG ≥ .100, OBP ≥ .130, BB ≥ 2%. 80 vs 20 sits right at the bound (.393/.497 exact), so any across-the-board strengthening in P18 will trip the test. That's on purpose.
+- P18 tuning I'd recommend: (1) Check season-level spreads against real ones once P7 runs full seasons. If K%/BB%/HR% spreads come out too narrow, put a compressive curve on the combined shift (e.g. C·tanh(s/C)). That allows a stronger linear core while still capping extremes. (2) The platoon gap is ~.029 OPS. Real averages are closer to .040–.050, larger for LHB, so try 1.5×. (3) The batted-ball mix at baseline is 39% GB / 30% FB / 21% LD / 10% PU. GB is a bit low against the rough ~43% real figure, and no rating tilts GB/FB yet (movement → ground balls would help P5 double plays). (4) Normalization side effects: raising contact also lowers K% slightly (22.1% at contact 70). That's small, but worth knowing.
+- League totals: in real leagues ~55% of PAs have the platoon advantage, so seasons will run a hair above baseline (~+.003 OPS). Check in P7.
+- context.defense > 1 means weaker defense (more hits). It multiplies the probability before normalization, not the odds. No upper bound.
+- The scratch buffer lives at module level. That's safe because JS is single-threaded and each Web Worker gets its own module instance.
+- Disk: C: is low (4.7 GB) and N: is full.
+
+Disk space: C: 4.7 GB free of 60.2 GB; M: 13.5 GB free of 157.6 GB; N: 0.0 GB free of 20.1 GB
+
+Next piece (from PLAN.md): P5 — Full game sim: innings, baserunning, pitcher fatigue, simple AI manager, box score
+
+Your next commands:
+1. cd M:\dev\baseball-gm-sim
+2. git log --oneline -8
+3. npm run sample:pa
+4. git push
+```
