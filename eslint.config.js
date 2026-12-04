@@ -26,8 +26,8 @@ export default defineConfig([
     },
   },
   {
-    // Config files and e2e tests run in Node.
-    files: ["*.config.js", "e2e/**/*.js"],
+    // Config files, e2e tests and dev scripts run in Node.
+    files: ["*.config.js", "e2e/**/*.js", "scripts/**/*.js"],
     languageOptions: { globals: globals.node },
   },
   {

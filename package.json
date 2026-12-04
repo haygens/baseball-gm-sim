@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run lint && npm test && npm run build && npm run test:e2e"
+    "check": "npm run lint && npm test && npm run build && npm run test:e2e",
+    "sample": "node scripts/sample-players.js"
   },
   "dependencies": {
     "react": "^19.3.1",
