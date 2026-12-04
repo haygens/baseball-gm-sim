@@ -12,7 +12,7 @@ Follow-up fixes use letters (P4b, P4c) and are logged in docs/LOG.md.
 
 \- \[x] P1: Scaffold — Vite + React, Vitest, Playwright, ESLint/Prettier, CI, placeholder page, Vercel-ready
 
-\- \[ ] P2: Seeded RNG + player data model (hidden true ratings 20–80, potential, age, handedness, position)
+\- \[x] P2: Seeded RNG + player data model (hidden true ratings 20–80, potential, age, handedness, position)
 
 \- \[ ] P3: Player generator calibrated to MLB-like distributions (hitters and pitchers)
 
