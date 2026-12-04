@@ -1,0 +1,2 @@
+# Keep LF line endings in the repo and working copy (Prettier default)
+* text=auto eol=lf

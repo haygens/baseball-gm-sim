@@ -1,0 +1,52 @@
+/* Colours chosen for WCAG AA contrast:
+   #1a1a1a on #fafafa ≈ 16.7:1, #4a4a4a on #fafafa ≈ 8.6:1 (light)
+   #f0f0f0 on #121212 ≈ 16.9:1, #b8b8b8 on #121212 ≈ 9.7:1 (dark) */
+:root {
+  --bg: #fafafa;
+  --text: #1a1a1a;
+  --muted: #4a4a4a;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --text: #f0f0f0;
+    --muted: #b8b8b8;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 2.25rem;
+  line-height: 1.2;
+}
+
+.tagline {
+  margin: 0 0 2rem;
+  font-size: 1.125rem;
+}
+
+.version {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
