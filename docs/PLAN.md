@@ -14,7 +14,7 @@ Follow-up fixes use letters (P4b, P4c) and are logged in docs/LOG.md.
 
 \- \[x] P2: Seeded RNG + player data model (hidden true ratings 20–80, potential, age, handedness, position)
 
-\- \[ ] P3: Player generator calibrated to MLB-like distributions (hitters and pitchers)
+\- \[x] P3: Player generator calibrated to MLB-like distributions (hitters and pitchers)
 
 
 

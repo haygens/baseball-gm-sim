@@ -137,3 +137,83 @@ Your next commands:
 2. git log --oneline -6
 3. git push
 ```
+
+---
+
+## 2026-12-03 — P3 Player generator
+
+```
+Handoff — 2026-12-03 (P3)
+
+Done. `npm run check` passes (lint, 88/88 unit, build, 1/1 e2e). `npm run sample` ran; its output is below. Nothing pushed.
+
+Where I didn't follow the prompt (and why):
+- Name blocklist holds hashes, not names. A plain array of famous ballplayers' full names would put real player names in shipped code, which Hard rule 3 forbids. BLOCKED_NAME_HASHES has 38 FNV-1a hashes (hashString from rng.js) of lowercase "first last". 24 of the 38 names have both parts in the lists, so a re-roll can actually happen for them. The plain list is not committed; ask me and I'll print it in chat.
+- generateName(rng, { blockedHashes }) takes an optional override, so the re-roll test can block a known name without naming a real person.
+- Surnames: 389 (first names 307). That's a bit over ~300, because the extra surnames add variety.
+- eslint.config.js: added scripts/**/*.js to the Node-globals block so the sample script lints. This file wasn't in the prompt.
+- Sample script takes optional args: npm run sample -- [level] [count] [seed]. With no args it uses mlb, 1000, "sample-p3", as the prompt asked.
+- Hitters who throw L at C/2B/3B/SS get a 0.2% chance, not zero ("almost never"). In the 5,000-hitter sample that's 4 players.
+- player.js unchanged.
+
+What changed:
+- Names: src/data/names.js (FIRST_NAMES 307 and LAST_NAMES 389, generic names from many backgrounds, frozen). src/sim/names.js: generateName and nameHash, plus a hashed blocklist that re-rolls a blocked name (up to 100 tries, then throws).
+- Generator (src/sim/generator.js): generatePlayer(rng, { type, position?, level?, age?, id? }) builds the player with createPlayer. Each call forks a "player" child, then advances the caller's rng by exactly one draw. Sub-forks: position, hands, age, ratings (+stamina), potential, names, id. So name-list changes, a forced age or a forced position never change the ratings stream. Ratings = level mean + position modifier + spread × (shared talent draw + independent noise), with a power trade-off on the contact/avoidK noise. Rounded and clamped to 20–80. Stamina comes from a bounded-normal draw by role, so nothing piles up at the bounds. Ids are "p_" + 16 hex digits drawn from the rng. Options are validated with clear errors. All tuning lives in exported constants: LEVELS, LEVEL_PROFILES, TALENT_SHARE, RATING_TALENT_LOADING, POWER_TRADEOFF, POSITION_PROFILES, STAMINA_PROFILES, STAMINA_LEVEL_FACTOR, POSITION_WEIGHTS, HANDEDNESS, POTENTIAL_PROFILE.
+- Dev tool: scripts/sample-players.js plus the "sample" npm script. Not part of check.
+- Version: 0.3.0 in package.json, package-lock.json and SIM_VERSION. e2e expectation updated.
+- Docs: P3 ticked, this entry.
+Changed files: src/data/names.js, src/sim/names.js, src/sim/names.test.js, src/sim/generator.js, src/sim/generator.test.js, scripts/sample-players.js, package.json, package-lock.json, eslint.config.js, src/sim/version.js, e2e/home.spec.js, docs/PLAN.md, docs/LOG.md
+
+Tests:
+- Unit: 88/88 passed (generator 36, names 8, rng 24, player 19, version 1). Whole suite ~2 s.
+- End-to-end: 1/1 passed (Chromium)
+- Other checks: lint clean, build OK, prettier --check clean, no Math.random or Date in src/sim/
+- Not run: CI on GitHub (nothing pushed)
+
+Sample (npm run sample: seed "sample-p3", mlb, 1000 of each type):
+  hitters   mean   sd  min max  70+   =20  =80
+  contact   49.7  8.6   22  74  1.0%  0.0% 0.0%
+  power     50.6  9.0   23  80  2.5%  0.0% 0.2%
+  eye       50.4  8.7   22  80  1.2%  0.0% 0.3%
+  avoidK    50.2  8.3   22  76  1.3%  0.0% 0.0%
+  speed     48.9  9.6   20  80  1.3%  0.3% 0.2%
+  fielding  51.1  9.8   20  80  2.3%  0.1% 0.3%
+  arm       50.7  9.0   25  80  1.8%  0.0% 0.1%
+  overall 50.2 sd 5.0 (36–68); age 21–38, mean 28.7; potential gap 2.1/rating
+  throws L 14.5% R 85.5%; bats L 33.1% R 61.9% S 5.0%
+  positions C 144, 1B 99, 2B 108, 3B 120, SS 127, LF 101, CF 123, RF 91, DH 87
+  corr power~contact -0.05, power~avoidK -0.10, contact~eye 0.39; L-throwing C/2B/3B/SS: 2
+  fielding SS 56.2 / 1B 43.9; speed CF 56.4 / C 43.0; power DH 56.1 / SS 46.4
+  pitchers  mean   sd  min max  70+   =20  =80
+  stuff     50.5  8.9   22  77  2.0%  0.0% 0.0%
+  control   50.1  8.6   23  78  1.3%  0.0% 0.0%
+  movement  50.5  8.5   27  80  1.3%  0.0% 0.1%
+  stamina   45.3 16.4   20  80  5.2%  0.4% 0.1%   (SP 62.2, 50–80; RP 31.0, 20–40)
+  overall 49.6 sd 6.0 (30–66); age 21–38, mean 28.5; potential gap 2.2/rating
+  throws L 28.3% R 71.7%; bats L 31.3% R 66.4% S 2.3%; SP 460, RP 540
+  Other levels (3,000 each, hitter/pitcher overall): aaa 45.4/44.9, a 40.4/40.4, amateur 36.5/36.9.
+  Potential gap: aaa ~6, a ~13, amateur ~16 points per rating.
+
+Risks and decisions for you:
+- Final level profiles: mlb mean 50 sd 8.5, age N(28.5, 3.5) in 21–40; aaa 45 / 8, N(25, 2.2) in 20–33; a 40 / 7.5, N(21.5, 1.6) in 18–26; amateur 36 / 7, ages weighted 18:30, 19:12, 20:13, 21:30, 22:15 (high school vs college).
+- Other constants: TALENT_SHARE 0.6, so two hitting ratings correlate about 0.36. Speed, fielding and arm lean on talent less (loadings 0.5/0.7/0.6). POWER_TRADEOFF contact 0.65, avoidK 0.7. SP stamina N(62, 6) in 50–80, RP N(31, 5) in 20–40, mean shifted by 0.3 × (level mean − 50). Lefty pitchers 28%. Potential headroom = 2 points per year under 28, × projection N(1, 0.5) clamped 0–2.5, × a 0.5–1.5 per-rating factor, capped at 80.
+- Determinism depends on call order: the Nth player from an rng depends on the N−1 calls before it. P6 should fork one rng per team or org (e.g. rng.fork("org:SEA")) so adding a team doesn't reshuffle everyone.
+- Potential depends on age only, not on level. Average amateur potential is ~52, and a few reach 65–75. P14 may want more spread in projection (projectionSd) so draft classes have clearer stars and busts.
+- 70+ runs 1–2.5% per rating. Fielding and arm sit at the high end because of the C/SS/CF/RF modifiers. If 70+ should be rarer, drop ratingSd to ~8.
+- overall() still weights stamina for relievers, so RP overall comes out a few points under SP. That's a known P2 placeholder for P18.
+- About 15% of hitters throw left. bats L ~33%, S ~5%.
+- SP stamina floor is 50 at every level, including amateurs.
+- Changing any name list changes which names a seed produces (not ratings). Changing any constant above changes ratings for every seed. That's fine until saves exist (P8).
+- Random first+last combos can still match real people. That's acceptable for generic names.
+- Disk: C: is low (4.7 GB) and N: is full.
+
+Disk space: C: 4.7 GB free of 60.2 GB; M: 13.5 GB free of 157.6 GB; N: 0.0 GB free of 20.1 GB
+
+Next piece (from PLAN.md): P4 — Plate appearance engine (hitter vs pitcher ratings → outcome) + stat-range tests
+
+Your next commands:
+1. cd M:\dev\baseball-gm-sim
+2. git log --oneline -7
+3. npm run sample
+4. git push
+```
