@@ -6,5 +6,5 @@ test("home page shows the title and sim version", async ({ page }) => {
     "Baseball GM Sim",
   );
   await expect(page.getByText("Pre-alpha. Nothing to play yet.")).toBeVisible();
-  await expect(page.getByText("Sim v0.1.0")).toBeVisible();
+  await expect(page.getByText("Sim v0.2.0")).toBeVisible();
 });
